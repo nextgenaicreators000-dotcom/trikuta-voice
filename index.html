@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TRIKUTA Badminton Academy — Voice Desk</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --card: #131b33;
+      --card-2: #192444;
+      --text: #f3f6ff;
+      --muted: #9fb0d6;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --danger: #ef4444;
+      --border: rgba(255, 255, 255, 0.12);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: linear-gradient(180deg, #090e1c 0%, var(--bg) 100%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px;
+    }
+    .app {
+      max-width: 780px;
+      margin: 0 auto;
+      display: grid;
+      gap: 14px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+    h1 { margin: 0 0 6px; font-size: 1.35rem; }
+    .meta { color: var(--muted); font-size: 0.9rem; line-height: 1.5; }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-top: 12px;
+    }
+    select, button {
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      padding: 11px 14px;
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+    select {
+      background: var(--card-2);
+      color: var(--text);
+      flex: 1 1 220px;
+    }
+    button { cursor: pointer; color: #06101c; }
+    .btn-start { background: var(--accent-2); }
+    .btn-end { background: var(--danger); color: #fff; }
+    .btn-dl { background: var(--accent); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin-top: 10px;
+    }
+    .pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .log {
+      background: #0b1124;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      height: 250px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 0.92rem;
+    }
+    .msg { padding: 8px 11px; border-radius: 10px; line-height: 1.45; }
+    .msg.ai { background: rgba(56, 189, 248, 0.14); border-left: 3px solid var(--accent); }
+    .msg.caller { background: rgba(34, 197, 94, 0.14); border-left: 3px solid var(--accent-2); }
+    .msg.sys { background: rgba(255, 255, 255, 0.06); color: var(--muted); font-size: 0.84rem; }
+    pre {
+      margin: 0;
+      background: #080d1b;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      overflow-x: auto;
+      font-size: 0.82rem;
+      color: #cfe4ff;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="card">
+      <h1>TRIKUTA Badminton Academy</h1>
+      <div class="meta">
+        Electronic City Phase 2, Basavanagar, Bengaluru, Karnataka - 560100<br />
+        Head Coach &amp; Director: Suresh Babu J | Phone: 9113563556 | Email: trikutaasb@gmail.com
+      </div>
+
+      <div class="row">
+        <select id="langSelect" aria-label="Select Language">
+          <option value="en-IN">English (India)</option>
+          <option value="ta-IN">தமிழ் (Tamil)</option>
+          <option value="te-IN">తెలుగు (Telugu)</option>
+          <option value="kn-IN">ಕನ್ನಡ (Kannada)</option>
+          <option value="hi-IN">हिन्दी (Hindi)</option>
+          <option value="ml-IN">മലയാളം (Malayalam)</option>
+          <option value="mr-IN">मराठी (Marathi)</option>
+          <option value="bn-IN">বাংলা (Bengali)</option>
+          <option value="gu-IN">ગુજરાતી (Gujarati)</option>
+          <option value="pa-IN">ਪੰਜਾਬੀ (Punjabi)</option>
+          <option value="or-IN">ଓଡ଼ିଆ (Odia)</option>
+        </select>
+        <button id="startBtn" class="btn-start" type="button">Start Call</button>
+        <button id="endBtn" class="btn-end" type="button" disabled>End Call</button>
+        <button id="downloadBtn" class="btn-dl" type="button">Download JSON</button>
+      </div>
+
+      <div class="status-bar">
+        <span id="statePill" class="pill">Idle</span>
+        <span id="micHint">AI பேசி முடித்ததும் தெளிவாகப் பேசுங்கள்</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div id="log" class="log" aria-live="polite"></div>
+    </div>
+
+    <div class="card">
+      <pre id="jsonPreview"></pre>
+    </div>
+  </div>
+
+  <script>
+    const ACADEMY = {
+      name: "TRIKUTA Badminton Academy",
+      address: "Electronic City Phase 2, Basavanagar, Bengaluru, Karnataka - 560100",
+      headCoach: "Suresh Babu J",
+      phone: "9113563556",
+      email: "trikutaasb@gmail.com"
+    };
+
+    const I18N = {
+      "en-IN": {
+        greeting: "Welcome to TRIKUTA Badminton Academy, Electronic City Phase 2, Bengaluru. How can I help you today?",
+        reply: "Thank you. I have noted your request for Suresh Babu J at 9113563556.",
+        callerLabel: "Caller",
+        aiLabel: "AI Desk",
+        systemLabel: "System",
+        goodbye: "Call ended. You can now download the JSON lead."
+      },
+      "ta-IN": {
+        greeting: "திரிகுடா பேட்மிண்டன் அகாடமி, எலக்ட்ரானிக் சிட்டி பேஸ் 2, பெங்களூரு உங்களை வரவேற்கிறது. எப்படி உதவலாம்?",
+        reply: "நன்றி. உங்கள் விவரம் பதிவு செய்யப்பட்டது. தொடர்புக்கு 9113563556.",
+        callerLabel: "அழைப்பாளர்",
+        aiLabel: "AI உதவியாளர்",
+        systemLabel: "அமைப்பு",
+        goodbye: "அழைப்பு முடிந்தது. JSON லீடை டவுன்லோட் செய்யலாம்."
+      },
+      "te-IN": {
+        greeting: "త్రికూట బ్యాడ్మింటన్ అకాడమీ, ఎలక్ట్రానిక్ సిటీ ఫేజ్ 2, బెంగళూరుకు స్వాగతం. నేను మీకు ఎలా సహాయపడగలను?",
+        reply: "ధన్యవాదాలు. మీ వివరాలు నమోదు చేయబడ్డాయి. సంప్రదించండి: 9113563556.",
+        callerLabel: "కాలర్",
+        aiLabel: "AI డెస్క్",
+        systemLabel: "సిస్టమ్",
+        goodbye: "కాల్ ముగిసింది. ఇప్పుడు JSON డౌన్‌లోడ్ చేసుకోవచ్చు."
+      },
+      "kn-IN": {
+        greeting: "ತ್ರಿಕೂಟ ಬ್ಯಾಡ್ಮಿಂಟನ್ ಅಕಾಡೆಮಿ, ಎಲೆಕ್ಟ್ರಾನಿಕ್ ಸಿಟಿ ಫೇಸ್ 2, ಬೆಂಗಳೂರಿಗೆ ಸ್ವಾಗತ. ಹೇಗೆ ಸಹಾಯ ಮಾಡಲಿ?",
+        reply: "ಧನ್ಯವಾದಗಳು. ನಿಮ್ಮ ಮಾಹಿತಿ ದಾಖಲಾಗಿದೆ. ಸಂಪರ್ಕ: 9113563556.",
+        callerLabel: "ಕರೆ ಮಾಡಿದವರು",
+        aiLabel: "AI ಡೆಸ್ಕ್",
+        systemLabel: "ಸಿಸ್ಟಮ್",
+        goodbye: "ಕರೆ ಮುಗಿದಿದೆ. ಈಗ JSON ಡೌನ್‌ಲೋಡ್ ಮಾಡಬಹುದು."
+      },
+      "hi-IN": {
+        greeting: "त्रिकुटा बैडमिंटन अकादमी, इलेक्ट्रॉनिक सिटी फेज 2, बेंगलुरु में आपका स्वागत है। मैं आपकी क्या सहायता कर सकता हूँ?",
+        reply: "धन्यवाद। आपका विवरण दर्ज कर लिया गया है। संपर्क: 9113563556।",
+        callerLabel: "कॉलर",
+        aiLabel: "AI डेस्क",
+        systemLabel: "सिस्टम",
+        goodbye: "कॉल समाप्त हुई। अब आप JSON डाउनलोड कर सकते हैं।"
+      },
+      "ml-IN": {
+        greeting: "ത്രികൂട ബാഡ്മിന്റൺ അക്കാദമി, ഇലക്ട്രോണിക് സിറ്റി ഫേസ് 2, ബെംഗളൂരുവിലേക്ക് സ്വാഗതം. എങ്ങനെ സഹായിക്കാം?",
+        reply: "നന്ദി. നിങ്ങളുടെ വിവരങ്ങൾ രേഖപ്പെടുത്തിയിട്ടുണ്ട്. ബന്ധപ്പെടുക: 9113563556.",
+        callerLabel: "കോളർ",
+        aiLabel: "AI ഡെസ്ക്",
+        systemLabel: "സിസ്റ്റം",
+        goodbye: "കോൾ അവസാനിച്ചു. ഇപ്പോൾ JSON ഡൗൺലോഡ് ചെയ്യാം."
+      },
+      "mr-IN": {
+        greeting: "त्रिकुटा बॅडमिंटन अकादमी, इलेक्ट्रॉनिक सिटी फेज 2, बेंगळुरू येथे आपले स्वागत आहे. मी कशी मदत करू?",
+        reply: "धन्यवाद. तुमची माहिती नोंदवली आहे. संपर्क: 9113563556.",
+        callerLabel: "कॉलर",
+        aiLabel: "AI डेस्क",
+        systemLabel: "सिस्टम",
+        goodbye: "कॉल संपला. तुम्ही आता JSON डाउनलोड करू शकता."
+      },
+      "bn-IN": {
+        greeting: "ত্রিকূটা ব্যাডমিন্টন অ্যাকাডেমি, ইলেকট্রনিক সিটি ফেজ 2, বেঙ্গালুরুতে স্বাগতম। কীভাবে সাহায্য করতে পারি?",
+        reply: "ধন্যবাদ। আপনার তথ্য নথিভুক্ত করা হয়েছে। যোগাযোগ: 9113563556।",
+        callerLabel: "কলার",
+        aiLabel: "AI ডেস্ক",
+        systemLabel: "সিস্টেম",
+        goodbye: "কল শেষ হয়েছে। এখন JSON ডাউনলোড করতে পারেন।"
+      },
+      "gu-IN": {
+        greeting: "ત્રિકૂટા બેડમિન્ટન એકેડેમી, ઇલેક્ટ્રોનિક સિટી ફેઝ 2, બેંગલુરુમાં આપનું સ્વાગત છે. હું કેવી રીતે મદદ કરી શકું?",
+        reply: "આભાર. તમારી વિગતો નોંધવામાં આવી છે. સંપર્ક: 9113563556.",
+        callerLabel: "કોલર",
+        aiLabel: "AI ડેસ્ક",
+        systemLabel: "સિસ્ટમ",
+        goodbye: "કૉલ પૂરો થયો. હવે તમે JSON ડાઉનલોડ કરી શકો છો."
+      },
+      "pa-IN": {
+        greeting: "ਤ੍ਰਿਕੁਟਾ ਬੈਡਮਿੰਟਨ ਅਕੈਡਮੀ, ਇਲੈਕਟ੍ਰਾਨਿਕ ਸਿਟੀ ਫੇਜ਼ 2, ਬੰਗਲੁਰੂ ਵਿੱਚ ਤੁਹਾਡਾ ਸਵਾਗਤ ਹੈ। ਮੈਂ ਕਿਵੇਂ ਮਦਦ ਕਰ ਸਕਦਾ ਹਾਂ?",
+        reply: "ਧੰਨਵਾਦ। ਤੁਹਾਡੇ ਵੇਰਵੇ ਦਰਜ ਕਰ ਲਏ ਗਏ ਹਨ। ਸੰਪਰਕ: 9113563556।",
+        callerLabel: "ਕਾਲਰ",
+        aiLabel: "AI ਡੈਸਕ",
+        systemLabel: "ਸਿਸਟਮ",
+        goodbye: "ਕਾਲ ਖਤਮ ਹੋਈ। ਹੁਣ ਤੁਸੀਂ JSON ਡਾਊਨਲੋਡ ਕਰ ਸਕਦੇ ਹੋ।"
+      },
+      "or-IN": {
+        greeting: "ତ୍ରିକୂଟା ବ୍ୟାଡମିଣ୍ଟନ ଏକାଡେମୀ, ଇଲେକ୍ଟ୍ରୋନିକ୍ ସିଟି ଫେଜ୍ ୨, ବେଙ୍ଗାଲୁରୁକୁ ସ୍ୱାଗତ। ମୁଁ କିପରି ସାହାଯ୍ୟ କରିପାରେ?",
+        reply: "ଧନ୍ୟବାଦ। ଆପଣଙ୍କ ବିବରଣୀ ରେକର୍ଡ ହୋଇଛି। ଯୋଗାଯୋଗ: 9113563556।",
+        callerLabel: "କଲର୍",
+        aiLabel: "AI ଡେସ୍କ",
+        systemLabel: "ସିଷ୍ଟମ୍",
+        goodbye: "କଲ୍ ଶେଷ ହୋଇଛି। ବର୍ତ୍ତମାନ JSON ଡାଉନଲୋଡ୍ କରିପାରିବେ।"
+      }
+    };
+
+    const langSelect = document.getElementById("langSelect");
+    const startBtn = document.getElementById("startBtn");
+    const endBtn = document.getElementById("endBtn");
+    const downloadBtn = document.getElementById("downloadBtn");
+    const statePill = document.getElementById("statePill");
+    const logEl = document.getElementById("log");
+    const jsonPreview = document.getElementById("jsonPreview");
+
+    let callActive = false;
+    let isSpeaking = false;
+    let recognizer = null;
+    let restartTimer = null;
+
+    const lead = {
+      academy: ACADEMY.name,
+      contact_person: ACADEMY.headCoach,
+      academy_phone: ACADEMY.phone,
+      academy_email: ACADEMY.email,
+      language: langSelect.value,
+      caller_name: "",
+      phone: "",
+      intent: "",
+      preferred_slot: "",
+      notes: [],
+      updated_at: new Date().toISOString()
+    };
+
+    function pack() {
+      return I18N[langSelect.value] || I18N["en-IN"];
+    }
+
+    function renderLead() {
+      jsonPreview.textContent = JSON.stringify(lead, null, 2);
+    }
+
+    function addMsg(label, text, cls) {
+      const div = document.createElement("div");
+      div.className = "msg " + cls;
+      div.textContent = label + ": " + text;
+      logEl.appendChild(div);
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function setState(text) {
+      statePill.textContent = text;
+    }
+
+    function extractLeadFields(text) {
+      const clean = text.trim();
+      if (!clean) return;
+      lead.language = langSelect.value;
+      lead.notes.push(clean);
+
+      const digits = clean.replace(/\D/g, "");
+      if (digits.length >= 10 && !lead.phone) {
+        lead.phone = digits.slice(-10);
+      }
+
+      const nameMatch = clean.match(/(?:my name is|i am|en peru|naan|பேரு)\s+([a-zA-Z\u0B80-\u0BFF\s]{2,30})/i);
+      if (nameMatch && !lead.caller_name) {
+        lead.caller_name = nameMatch[1].trim().split(/\s+/).slice(0, 2).join(" ");
+      }
+
+      const lower = clean.toLowerCase();
+      if (!lead.intent) {
+        if (lower.includes("court") || lower.includes("book") || lower.includes("கோர்ட்")) {
+          lead.intent = "court_booking";
+        } else if (lower.includes("coach") || lower.includes("batch") || lower.includes("training")) {
+          lead.intent = "coaching_inquiry";
+        } else {
+          lead.intent = "general_inquiry";
+        }
+      }
+
+      if (!lead.preferred_slot) {
+        if (lower.includes("morning") || lower.includes("காலை")) lead.preferred_slot = "morning";
+        else if (lower.includes("evening") || lower.includes("மாலை")) lead.preferred_slot = "evening";
+      }
+
+      lead.updated_at = new Date().toISOString();
+      renderLead();
+    }
+
+    function createRecognizer() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        addMsg(pack().systemLabel, "SpeechRecognition not supported in this browser.", "sys");
+        return null;
+      }
+      const r = new SR();
+      r.lang = langSelect.value;
+      r.interimResults = false;
+      r.maxAlternatives = 1;
+
+      r.onstart = () => {
+        if (callActive && !isSpeaking) setState("Listening...");
+      };
+
+      r.onresult = (event) => {
+        const last = event.results[event.results.length - 1];
+        const transcript = last && last[0] ? last[0].transcript.trim() : "";
+        if (!transcript) return;
+        addMsg(pack().callerLabel, transcript, "caller");
+        extractLeadFields(transcript);
+        speak(pack().reply, true);
+      };
+
+      r.onerror = (ev) => {
+        const err = ev && ev.error ? ev.error : "unknown";
+        addMsg(pack().systemLabel, "Mic error: " + err, "sys");
+        if (err === "not-allowed" || err === "service-not-allowed") {
+          setState("Mic Blocked");
+        }
+      };
+
+      r.onend = () => {
+        if (callActive && !isSpeaking) {
+          clearTimeout(restartTimer);
+          restartTimer = setTimeout(() => {
+            if (callActive && !isSpeaking) safeStartRecognizer();
+          }, 350);
+        }
+      };
+
+      return r;
+    }
+
+    function safeStartRecognizer() {
+      if (!callActive || isSpeaking) return;
+      try {
+        recognizer = createRecognizer();
+        if (recognizer) recognizer.start();
+      } catch (e) {
+        addMsg(pack().systemLabel, "Recognizer start failed: " + e.message, "sys");
+      }
+    }
+
+    function stopRecognizer() {
+      clearTimeout(restartTimer);
+      if (recognizer) {
+        try {
+          recognizer.onend = null;
+          recognizer.abort();
+        } catch (_) {}
+        recognizer = null;
+      }
+    }
+
+    function speak(text, listenAfter) {
+      addMsg(pack().aiLabel, text, "ai");
+      if (!("speechSynthesis" in window)) {
+        if (listenAfter && callActive) safeStartRecognizer();
+        return;
+      }
+      stopRecognizer();
+      window.speechSynthesis.cancel();
+
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = langSelect.value;
+      const voices = window.speechSynthesis.getVoices();
+      const match = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(langSelect.value.split("-")[0].toLowerCase()));
+      if (match) utter.voice = match;
+
+      isSpeaking = true;
+      setState("Speaking...");
+
+      utter.onend = () => {
+        isSpeaking = false;
+        if (listenAfter && callActive) {
+          setState("Listening...");
+          safeStartRecognizer();
+        } else if (!callActive) {
+          setState("Ended");
+        }
+      };
+
+      utter.onerror = () => {
+        isSpeaking = false;
+        if (listenAfter && callActive) safeStartRecognizer();
+      };
+
+      window.speechSynthesis.speak(utter);
+    }
+
+    startBtn.addEventListener("click", () => {
+      callActive = true;
+      lead.language = langSelect.value;
+      renderLead();
+      startBtn.disabled = true;
+      endBtn.disabled = false;
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        navigator.mediaDevices.getUserMedia({ audio: true })
+          .then((stream) => {
+            stream.getTracks().forEach((t) => t.stop());
+            speak(pack().greeting, true);
+          })
+          .catch((err) => {
+            addMsg(pack().systemLabel, "Mic permission error: " + (err.name || err.message), "sys");
+            setState("Mic Blocked");
+          });
+      } else {
+        speak(pack().greeting, true);
+      }
+    });
+
+    endBtn.addEventListener("click", () => {
+      callActive = false;
+      isSpeaking = false;
+      stopRecognizer();
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      startBtn.disabled = false;
+      endBtn.disabled = true;
+      addMsg(pack().systemLabel, pack().goodbye, "sys");
+      setState("Ended");
+    });
+
+    downloadBtn.addEventListener("click", () => {
+      lead.updated_at = new Date().toISOString();
+      renderLead();
+      const blob = new Blob([JSON.stringify(lead, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "trikuta-lead.json";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    });
+
+    langSelect.addEventListener("change", () => {
+      lead.language = langSelect.value;
+      renderLead();
+      if (callActive && !isSpeaking) {
+        stopRecognizer();
+        safeStartRecognizer();
+      }
+    });
+
+    renderLead();
+    addMsg(pack().systemLabel, "Ready. Tap Start Call to test.", "sys");
+  </script>
+</body>
+</html>
